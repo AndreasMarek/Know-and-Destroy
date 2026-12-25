@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Know and Destroy</title>
+<meta name="description" content="A party quiz for 1 to 8 players. The big screen is the board, phones are the controllers, and everyone fights dirty.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@500;700;900&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+:root{--bg:#ffc928;--ink:#17120b;--paper:#fffdf6;--pink:#ff3d7f;--good:#22c55e;--bad:#ff4b3a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+html{font-synthesis:none}
+body{background:var(--bg);color:var(--ink);font:500 17px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;transition:background .5s;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(rgba(0,0,0,.13) 22%,transparent 24%) 0 0/22px 22px;-webkit-mask:linear-gradient(200deg,transparent 45%,#000);mask:linear-gradient(200deg,transparent 45%,#000);pointer-events:none}
+h1,h2{font-family:"Bowlby One",Rubik,Impact,sans-serif;font-weight:900;line-height:1.05;margin:0;text-wrap:balance}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;color:var(--ink);background:var(--paper);border:4px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink);padding:12px 18px;font-weight:900;touch-action:manipulation}
+button:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+button:focus-visible,input:focus-visible{outline:4px solid #fff;outline-offset:3px}
+button:disabled{opacity:.4}
+.main{background:var(--pink);color:#fff}
+svg.mon{display:block;width:100%;height:auto;overflow:visible}
+
+/* start */
+#start{position:fixed;inset:0;display:grid;place-content:center;gap:22px;padding:24px;text-align:center;justify-items:center;overflow:auto}
+#start h1{font-size:clamp(44px,11vw,130px)}
+#start .crew{display:flex;gap:10px;justify-content:center;width:min(92vw,620px)}
+#start .crew>*{flex:1}
+#start p{max-width:34em;font-size:19px}
+.row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:center}
+
+/* big screen */
+#tv{position:fixed;inset:0;padding:3.2vh 3.4vw;display:flex;flex-direction:column;gap:2.4vh;font-size:clamp(16px,1.7vw,34px)}
+#tv h1{font-size:clamp(34px,5.4vw,104px)}
+#tv h2{font-size:clamp(26px,3.9vw,76px)}
+#tools{position:fixed;right:14px;top:14px;display:flex;gap:8px;z-index:9}
+#tools button{font-size:14px;padding:6px 12px;border-width:3px;box-shadow:0 3px 0 var(--ink);border-radius:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:3vw;padding-right:210px}
+.clock{font:900 clamp(34px,5vw,96px)/1 "Bowlby One",Impact,sans-serif;min-width:1.7em;text-align:center;background:var(--ink);color:#fff;border-radius:.3em;padding:.12em .2em}
+.clock.hot{background:var(--bad)}
+.fill{flex:1;display:grid;min-height:0}
+.lobby{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:3vw}
+.join{background:var(--paper);border:5px solid var(--ink);border-radius:28px;padding:2.4vh 2vw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;text-align:center;overflow:auto}
+.join .qr{width:min(100%,38vh)}.join .qr svg{display:block;width:100%;height:auto}
+.join .code{font:900 clamp(48px,7vw,130px)/1 "Bowlby One",Impact,sans-serif;letter-spacing:.06em}
+.join .url{font-weight:700;overflow-wrap:anywhere}
+.seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2vh 1.4vw;align-content:center;text-align:center;font-weight:900}
+.seats>div>svg{max-height:22vh}
+.seats .empty{opacity:.22}
+.crowd{display:flex;justify-content:center;gap:1.4vw}
+.crowd>div{width:clamp(56px,8vw,150px);text-align:center;font-weight:900;position:relative;opacity:.45;transition:.25s;font-size:.85em;overflow-wrap:anywhere}
+.crowd>div.in,.crowd.on>div{opacity:1}
+.crowd>div.in svg.mon{transform:translateY(-10px)}
+.crowd svg.mon{transition:transform .25s;max-height:15vh}
+.crowd .tag{background:var(--ink);color:#fff;border-radius:99px;padding:.05em .6em;font-size:.8em;display:inline-block}
+.doors{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.6vw}
+.door{border:5px solid var(--ink);border-radius:24px;display:flex;flex-direction:column;justify-content:flex-end;padding:1.2vw;color:var(--ink);transition:.4s}
+.door b{font:900 clamp(20px,2.6vw,50px)/1.05 "Bowlby One",Impact,sans-serif}
+.door .who{flex:1;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.door .who>*{width:30%}
+.door.lose{opacity:.2;transform:scale(.92)}
+.ask{grid-template-rows:minmax(0,1fr) auto;gap:2.4vh}
+.ask .q{align-self:center;text-align:center;font:900 clamp(28px,4.3vw,84px)/1.12 "Bowlby One",Impact,sans-serif;text-wrap:balance}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6vh 1.6vw}
+.opts>div{background:var(--paper);border:5px solid var(--ink);border-radius:22px;padding:1.7vh 1.6vw;font-weight:900;font-size:1.35em;line-height:1.15;transition:.35s;display:flex;align-items:center;min-height:3em}
+.opts.done>div{opacity:.28}
+.opts.done>div.ok{opacity:1;background:var(--good);transform:scale(1.03)}
+.table{display:grid;gap:1.1vh;align-content:center}
+.table>div{display:grid;grid-template-columns:clamp(44px,5vw,96px) minmax(0,1fr);gap:1vw;align-items:center}
+.table .bar{background:var(--c);border:4px solid var(--ink);border-radius:16px;padding:.35em .8em;font-weight:900;display:flex;justify-content:space-between;gap:1em;min-width:min(100%,11em);transition:width .9s cubic-bezier(.2,1.2,.4,1);white-space:nowrap}
+.hits{display:grid;gap:1.4vh;align-content:center;font-weight:900;font-size:1.2em}
+.hits>div{display:grid;grid-template-columns:clamp(44px,5vw,96px) minmax(0,1fr) clamp(44px,5vw,96px);gap:1vw;align-items:center;background:var(--paper);border:4px solid var(--ink);border-radius:20px;padding:.3em .8em}
+.race{grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:2.4vw}
+.sky{position:relative;border:5px solid #fff;border-radius:26px;overflow:hidden;background:linear-gradient(#0a0a0a,#3b1030 45%,#ff5a36 88%,#ffc928);display:flex;justify-content:space-around}
+.moon{position:absolute;top:-9vh;left:50%;width:34vh;height:20vh;margin-left:-17vh;border-radius:50%;background:radial-gradient(circle at 30% 60%,#d9d3bd 9%,transparent 10%),radial-gradient(circle at 62% 72%,#d9d3bd 7%,transparent 8%),#fff7dc}
+.lane{position:relative;flex:1}
+.ship{position:absolute;left:50%;width:min(100%,9vh);transform:translateX(-50%);transition:bottom 1.1s cubic-bezier(.3,1.3,.5,1);color:#fff;text-align:center;font-weight:900;font-size:clamp(12px,1.1vw,22px)}
+.ship svg{display:block;width:100%;height:auto;overflow:visible}
+body.night{background:#12100e;color:#fff}
+body.night .opts>div{color:var(--ink)}
+body.night .clock{background:var(--pink)}
+body.night .sky{margin-top:44px}
+.win{grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:3vw;align-items:center}
+.win>div:first-child svg{max-height:58vh}
+.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+
+/* phone */
+#ph{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));overflow:auto}
+#ph h2{font-size:clamp(24px,7.4vw,38px)}
+#ph .bar{height:14px;border:3px solid var(--ink);border-radius:9px;background:var(--paper);overflow:hidden;flex:none}
+#ph .bar i{display:block;height:100%;width:100%;background:var(--pink)}
+#ph .big{flex:1;display:grid;gap:12px;grid-auto-rows:minmax(56px,1fr);min-height:0}
+#ph .big button{font-size:clamp(18px,5.2vw,26px);line-height:1.15;width:100%;height:100%}
+#ph .two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ph .mid{flex:1;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px}
+#ph .mid svg.mon{width:min(52vw,34vh)}
+#ph label{font-weight:900;display:grid;gap:6px}
+#ph input{width:100%;font-size:22px;font-weight:700;padding:12px 14px;border:4px solid var(--ink);border-radius:16px;background:var(--paper);user-select:text;-webkit-user-select:text}
+#ph .looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#ph .looks button{padding:8px;box-shadow:none}
+#ph .looks button[aria-pressed=true]{background:var(--ink)}
+#ph .err{font-weight:700;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px}
+.arena{position:relative;flex:1;display:flex;min-height:300px}
+.arena canvas,.arena .lock{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px)}
+.arena canvas{touch-action:none;border-radius:20px}
+.arena .lock{background:#3a3f47;color:#fff;border-radius:20px;font-size:26px}
+.arena .big.flip{transform:rotate(180deg)}
+.arena .big.jit button{transition:transform .45s;font-size:15px;padding:4px}
+.victims button{display:grid;grid-template-columns:56px minmax(0,1fr);align-items:center;gap:10px;text-align:left}
+.pairs button.off{visibility:hidden}.pairs button.sel{background:var(--ink);color:#fff}.pairs button.no{background:var(--bad)}
+#ph .pairs button{font-size:16px;padding:6px}
+@media(max-width:760px){.lobby,.race,.win{grid-template-columns:minmax(0,1fr)}#tv{overflow:auto}.head{padding-right:0;padding-top:50px}.sky{min-height:320px}.doors{grid-template-columns:repeat(2,minmax(0,1fr))}.door{min-height:120px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<main id="start" hidden>
+  <div class="crew" id="crew"></div>
+  <h1>Know and Destroy</h1>
+  <p>A quiz where being right is only half of it. Put this page on the big screen, and everyone plays from their phone.</p>
+  <div class="row">
+    <button class="main" id="hostBtn">Host on this screen</button>
+    <button id="joinBtn">Join with a code</button>
+  </div>
+</main>
+<div id="tools" hidden><button id="mute">Sound on</button><button id="full">Full screen</button></div>
+<main id="tv" hidden></main>
+<main id="ph" hidden></main>
+
+<script>
+/* ---------- QUESTIONS ----------
+   One per line: question|right answer|wrong|wrong|wrong. Add your own freely. */
+const CATS = [
+ {n:'Food and drink',c:'#ff8a3d',q:`What is the main ingredient of hummus?|Chickpeas|Lentils|White beans|Aubergine
+Which nut is used to make marzipan?|Almond|Cashew|Walnut|Hazelnut
+Halloumi cheese traditionally comes from which island?|Cyprus|Crete|Malta|Sicily
+Which spice comes from crocus flowers?|Saffron|Turmeric|Paprika|Cardamom
+What gives tonic water its bitter taste?|Quinine|Caffeine|Citric acid|Juniper
+Which fruit is dried to make a prune?|Plum|Grape|Fig|Date
+What is tofu made from?|Soybeans|Rice|Chickpeas|Coconut
+What does "al dente" literally mean?|To the tooth|To the fork|Half done|With salt
+Which of these is the seaweed wrapped around sushi?|Nori|Wasabi|Miso|Tempura
+Which scale measures how hot a chilli is?|Scoville|Richter|Beaufort|Kelvin
+Which cheese traditionally goes into tiramisu?|Mascarpone|Ricotta|Mozzarella|Feta
+Which vegetable is baba ganoush made from?|Aubergine|Courgette|Pumpkin|Beetroot`},
+ {n:'Screen time',c:'#ff6fa3',q:`What colour pill does Neo take in The Matrix?|Red|Blue|Green|White
+Who directed Jaws?|Steven Spielberg|George Lucas|Ridley Scott|James Cameron
+What is the coffee shop in Friends called?|Central Perk|The Bean|Café Nervosa|Monk's
+Which subject did Walter White teach in Breaking Bad?|Chemistry|Physics|Biology|Maths
+What was Pixar's first feature film?|Toy Story|A Bug's Life|Finding Nemo|Monsters, Inc.
+Which was the first film not in English to win the Oscar for Best Picture?|Parasite|Roma|Amélie|Life Is Beautiful
+What is Black Panther's suit made of?|Vibranium|Adamantium|Unobtanium|Mithril
+In Home Alone, which city does the family fly to without Kevin?|Paris|London|Rome|Madrid
+What is Maverick's real first name in Top Gun?|Pete|Nick|Tom|Mike
+Who played Jack in Titanic?|Leonardo DiCaprio|Brad Pitt|Matt Damon|Johnny Depp
+Which paper company is the American version of The Office about?|Dunder Mifflin|Wernham Hogg|Initech|Vandelay Industries
+On which planet does Luke Skywalker grow up?|Tatooine|Hoth|Endor|Naboo`},
+ {n:'Turn it up',c:'#38c6f4',q:`How many strings does a standard violin have?|4|3|5|6
+Freddie Mercury was the singer of which band?|Queen|Genesis|The Who|Pink Floyd
+With which song did ABBA win Eurovision?|Waterloo|Dancing Queen|Mamma Mia|Fernando
+How many keys does a standard piano have?|88|76|92|64
+Who released the album Thriller?|Michael Jackson|Prince|Stevie Wonder|Lionel Richie
+Where was Bob Marley from?|Jamaica|Barbados|Trinidad|The Bahamas
+What does "forte" tell a musician to do?|Play loudly|Play fast|Play softly|Play slowly
+Who composed The Four Seasons?|Vivaldi|Bach|Mozart|Handel
+Which country did Daft Punk come from?|France|Germany|Belgium|Sweden
+Who was the Beatles' drummer when they became famous?|Ringo Starr|George Harrison|Paul McCartney|John Lennon
+Which country was the DJ Avicii from?|Sweden|Norway|Denmark|The Netherlands
+What does BPM stand for in music?|Beats per minute|Bars per minute|Bass per measure|Beats per measure`},
+ {n:'Wild things',c:'#8fd14f',q:`How many hearts does an octopus have?|3|1|2|4
+Which is the fastest land animal?|Cheetah|Pronghorn|Lion|Greyhound
+What is a baby kangaroo called?|Joey|Cub|Kit|Pup
+What is a group of crows called?|A murder|A parliament|A gaggle|A pride
+Which is the only mammal that can truly fly?|Bat|Flying squirrel|Sugar glider|Colugo
+Which is the largest living bird?|Ostrich|Emu|Andean condor|Albatross
+Koalas mainly eat the leaves of which tree?|Eucalyptus|Bamboo|Acacia|Willow
+How many legs does a lobster have, claws included?|10|8|6|12
+What colour is an octopus's blood?|Blue|Green|Red|Clear
+What colour is a polar bear's skin under the fur?|Black|Pink|White|Grey
+Which bird can fly backwards?|Hummingbird|Swift|Kestrel|Owl
+In which animal does the male carry the pregnancy?|Seahorse|Penguin|Platypus|Dolphin`},
+ {n:'Around the world',c:'#2fd3b0',q:`What is the capital of Australia?|Canberra|Sydney|Melbourne|Perth
+What is the capital of Bahrain?|Manama|Doha|Muscat|Riffa
+Which is the longest river in South America?|Amazon|Paraná|Orinoco|São Francisco
+Counting overseas territories, which country has the most time zones?|France|Russia|United States|China
+Which is the smallest country in the world?|Vatican City|Monaco|San Marino|Malta
+In which country is Machu Picchu?|Peru|Chile|Bolivia|Ecuador
+In which country is Mount Kilimanjaro?|Tanzania|Kenya|Uganda|Ethiopia
+Which strait lies between Spain and Morocco?|Strait of Gibraltar|Bosphorus|Strait of Hormuz|Strait of Messina
+What is the capital of Canada?|Ottawa|Toronto|Montreal|Vancouver
+Which city sits on two continents?|Istanbul|Cairo|Athens|Moscow
+What is the currency of Japan?|Yen|Won|Yuan|Baht
+Which of these capitals is the furthest north?|Reykjavik|Helsinki|Oslo|Tallinn`},
+ {n:'Back in the day',c:'#d9a066',q:`In which year did the Berlin Wall fall?|1989|1991|1987|1985
+Who was the second person to walk on the Moon?|Buzz Aldrin|Michael Collins|Yuri Gagarin|Alan Shepard
+In which year did the Titanic sink?|1912|1905|1918|1923
+Which ancient wonder is still standing?|Great Pyramid of Giza|Colossus of Rhodes|Hanging Gardens of Babylon|Lighthouse of Alexandria
+What did the Dutch pay with before the euro?|Guilders|Marks|Francs|Kroner
+Which city was buried when Vesuvius erupted in 79 AD?|Pompeii|Syracuse|Ostia|Carthage
+Who painted the Mona Lisa?|Leonardo da Vinci|Michelangelo|Raphael|Botticelli
+Which people built Machu Picchu?|The Inca|The Aztecs|The Maya|The Olmecs
+In which country did tulip mania break out in the 1630s?|The Netherlands|Turkey|England|France
+Julius Caesar was killed on the Ides of which month?|March|April|May|January
+Nelson Mandela was president of which country?|South Africa|Kenya|Zimbabwe|Ghana
+Which ship took Charles Darwin to the Galápagos?|HMS Beagle|HMS Victory|HMS Endeavour|HMS Bounty`},
+ {n:'Lab rats',c:'#a7b4ff',q:`What is the chemical symbol for gold?|Au|Ag|Go|Gd
+Which is the largest planet in our solar system?|Jupiter|Saturn|Neptune|Uranus
+How many bones does an adult human usually have?|206|186|226|246
+Which is the hottest planet in our solar system?|Venus|Mercury|Mars|Jupiter
+Which gas do plants take in to make food?|Carbon dioxide|Oxygen|Nitrogen|Hydrogen
+Which of these is the hardest?|Diamond|Quartz|Topaz|Granite
+Roughly how fast does light travel?|300,000 km per second|150,000 km per second|30,000 km per second|3,000,000 km per second
+Which gas makes up most of the air?|Nitrogen|Oxygen|Carbon dioxide|Argon
+How many chromosomes does a human cell normally have?|46|23|48|42
+Which is the largest organ of the human body?|Skin|Liver|Lungs|Brain
+Which metal is liquid at room temperature?|Mercury|Lead|Tin|Zinc
+Electrical resistance is measured in which unit?|Ohm|Volt|Watt|Ampere`},
+ {n:'Good sports',c:'#ff7a66',q:`How many players per team are on court in indoor volleyball?|6|5|7|8
+Which colour is not one of the Olympic rings?|Orange|Blue|Black|Green
+How long is a marathon?|42.195 km|40 km|41.5 km|44.2 km
+What is a perfect score in ten-pin bowling?|300|200|250|360
+What is 40-40 called in tennis?|Deuce|Advantage|Love|Tie-break
+Which tennis Grand Slam is played on clay?|French Open|Wimbledon|US Open|Australian Open
+What is known as the maximum break in snooker?|147|140|150|167
+At which circuit did the Dutch Grand Prix return in 2021?|Zandvoort|Assen|Zolder|Hockenheim
+In which year did Max Verstappen win his first F1 title?|2021|2019|2020|2022
+What is one under par called in golf?|Birdie|Eagle|Bogey|Albatross
+Which sport has a scrum?|Rugby|Cricket|Handball|Water polo
+Who won the first football World Cup, in 1930?|Uruguay|Brazil|Argentina|Italy`},
+ {n:'Say what?',c:'#f7a8e0',q:`Which language has the most native speakers?|Mandarin Chinese|English|Spanish|Hindi
+What is schadenfreude?|Joy at others' bad luck|Fear of missing out|Love of travel|Being homesick
+Which of these reads the same backwards?|Racecar|Airplane|Bicycle|Tractor
+What is arachnophobia a fear of?|Spiders|Heights|Small spaces|Snakes
+Which language does the word "karaoke" come from?|Japanese|Korean|Chinese|Thai
+Which is the closest English word to the Dutch "gezellig"?|Cosy|Expensive|Noisy|Late
+What is the dot on top of an i called?|A tittle|A jot|A serif|A cedilla
+How many vowels are in the word "queue"?|4|3|2|5
+What is the main language of Brazil?|Portuguese|Spanish|French|Italian
+Which language gave us the word "robot"?|Czech|German|Russian|Latin
+What does "habibi" mean in Arabic?|My darling|My teacher|Good morning|Thank you
+Which word means enormous?|Gargantuan|Minuscule|Meagre|Slender`},
+ {n:'Wheels and wings',c:'#7fd6ff',q:`In which year did the Wright brothers first fly a powered plane?|1903|1899|1912|1920
+Which Boeing is called the Dreamliner?|787|777|747|737
+Which airport has the code LHR?|London Heathrow|Los Angeles|Lahore|Lisbon
+Which word follows Quebec in the NATO alphabet?|Romeo|Sierra|Papa|Oscar
+Which company makes the 911?|Porsche|Ferrari|BMW|Audi
+In which country was Volvo founded?|Sweden|Germany|Norway|Finland
+What is the left side of a ship called?|Port|Starboard|Stern|Bow
+Concorde was built by Britain and which other country?|France|Germany|Italy|Spain
+What colour is the light on a plane's right wingtip?|Green|Red|White|Blue
+What does a tachometer in a car show?|Engine speed|Distance driven|Fuel level|Oil pressure
+Which country launched the Shinkansen bullet train?|Japan|China|South Korea|Taiwan
+What colour is an aircraft's "black box"?|Orange|Black|Yellow|Blue`},
+ {n:'Game on',c:'#c9ea3a',q:`What is Mario's brother called?|Luigi|Wario|Toad|Yoshi
+In which year did the first PlayStation come out in Japan?|1994|1990|1997|2000
+Which chess piece only moves diagonally?|Bishop|Rook|Knight|King
+How many dots are on a standard die in total?|21|18|24|20
+Which is not one of the original Pac-Man ghosts?|Stinky|Blinky|Inky|Clyde
+How many points is the letter Q worth in English Scrabble?|10|8|6|5
+Which green Minecraft mob explodes?|Creeper|Zombie|Slime|Drowned
+What does USB stand for?|Universal Serial Bus|United System Bridge|Universal Storage Box|Ultra Speed Bus
+In which country was Tetris invented?|Soviet Union|Japan|United States|Finland
+Who founded Apple with Steve Jobs?|Steve Wozniak|Bill Gates|Paul Allen|Larry Page
+How many cards are in a standard deck without jokers?|52|48|54|50
+How many squares are on a Monopoly board?|40|36|44|32`},
+ {n:'Christmas crackers',c:'#ff5d5d',q:`Which of these is not one of Santa's reindeer?|Flasher|Dasher|Vixen|Comet
+Which country gives London the tree on Trafalgar Square?|Norway|Sweden|Finland|Denmark
+Which country does panettone come from?|Italy|Spain|France|Portugal
+On which evening do Dutch children traditionally get presents from Sinterklaas?|5 December|24 December|1 December|6 January
+In which language was Silent Night first written?|German|English|Latin|French
+In which country is KFC a popular Christmas dinner?|Japan|Brazil|Canada|Italy
+Which plant do people kiss under?|Mistletoe|Holly|Ivy|Poinsettia
+Counting Marley, how many ghosts visit Scrooge?|4|3|2|5
+What do the British call 26 December?|Boxing Day|Bank Day|Box Sunday|Twelfth Night
+Which country does the poinsettia come from?|Mexico|Spain|India|Kenya
+In The Twelve Days of Christmas, what is the gift on day five?|Gold rings|French hens|Swans|Drummers
+Which was not a gift from the wise men?|Silver|Gold|Frankincense|Myrrh`}
+];
+const SORTS = [
+ {t:'Cheese or car?',l:'Cheese',r:'Car',L:['Halloumi','Manchego','Taleggio','Emmental'],R:['Corolla','Passat','Corsa','Qashqai']},
+ {t:'Smaller or bigger than the Netherlands?',l:'Smaller',r:'Bigger',L:['Belgium','Bahrain','Slovenia','Luxembourg'],R:['Ireland','Austria','Portugal','Greece']},
+ {t:'Before or after the year 2000?',l:'Before',r:'After',L:['Google founded','First text message','The film Titanic','First Harry Potter book'],R:['First iPhone','YouTube','Wikipedia','Facebook']},
+ {t:'To a botanist: fruit or not?',l:'Fruit',r:'Not fruit',L:['Cucumber','Pumpkin','Tomato','Aubergine'],R:['Carrot','Spinach','Celery','Potato']},
+ {t:'Planet or moon?',l:'Planet',r:'Moon',L:['Neptune','Saturn','Uranus','Mars'],R:['Europa','Titan','Ganymede','Phobos']},
+ {t:'Pasta or composer?',l:'Pasta',r:'Composer',L:['Orecchiette','Rigatoni','Bucatini','Paccheri'],R:['Puccini','Rossini','Vivaldi','Paganini']}
+];
+const PAIRS = [
+ {t:'Match each country to its capital',p:[['Egypt','Cairo'],['Norway','Oslo'],['Kenya','Nairobi'],['Peru','Lima'],['Vietnam','Hanoi']]},
+ {t:'Match each country to its money',p:[['United Kingdom','Pound'],['India','Rupee'],['Bahrain','Dinar'],['Poland','Złoty'],['Switzerland','Franc']]},
+ {t:'Match each animal to its young',p:[['Goose','Gosling'],['Swan','Cygnet'],['Deer','Fawn'],['Goat','Kid'],['Hare','Leveret']]},
+ {t:'Match each brand to its home country',p:[['IKEA','Sweden'],['Samsung','South Korea'],['LEGO','Denmark'],['Nintendo','Japan'],['Philips','Netherlands']]},
+ {t:'Match each painter to a painting',p:[['Van Gogh','The Starry Night'],['Picasso','Guernica'],['Vermeer','Girl with a Pearl Earring'],['Munch','The Scream'],['Rembrandt','The Night Watch']]},
+ {t:'Match each element to its symbol',p:[['Iron','Fe'],['Silver','Ag'],['Sodium','Na'],['Lead','Pb'],['Potassium','K']]}
+];
+const TRICKS = {
+ fog:['Pea soup','Covers the answers until they are wiped clean'],
+ swap:['Musical chairs','Answers keep trading places'],
+ salad:['Word salad','Jumbles the letters for a while'],
+ flip:['Down under','Turns the answers upside down'],
+ jit:['Jitterbugs','Tiny answers that will not sit still'],
+ lock:['Padlock','Must be tapped open first']
+};
+
+/* ---------- SHARED ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const rnd = n => Math.floor(Math.random() * n);
+const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = rnd(i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const T = ms => ms / (window.FAST || 1);
+const sleep = ms => new Promise(r => setTimeout(r, T(ms)));
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const LOOKS = [
+ ['#ff3d7f', 'M50 12C78 12 90 34 88 60 86 84 72 92 50 92 28 92 14 84 12 60 10 34 22 12 50 12Z', 2],
+ ['#1fb6ff', 'M20 18H80Q90 18 90 28V82Q90 92 80 92H20Q10 92 10 82V28Q10 18 20 18Z', 1],
+ ['#22c55e', 'M50 8Q56 8 60 16L92 80Q95 92 84 92H16Q5 92 8 80L40 16Q44 8 50 8Z', 3],
+ ['#f4f1ff', 'M12 92V48Q12 10 50 10T88 48V92L75 82 62 92 50 82 38 92 25 82Z', 2],
+ ['#ff8a00', 'M50 6Q88 48 88 64 88 92 50 92 12 92 12 64 12 48 50 6Z', 1],
+ ['#8b5cf6', 'M26 90Q6 88 8 68 -2 50 18 40 18 14 44 18 60 4 74 20 96 26 88 48 100 66 86 78 82 94 62 88 44 98 26 90Z', 3],
+ ['#00c9a7', 'M22 92Q14 92 14 80L10 14 32 30Q50 24 68 30L90 14 86 80Q86 92 78 92Z', 2],
+ ['#ffe600', 'M50 6L61 22 80 14 81 34 98 42 86 58 95 76 76 80 70 96 50 88 30 96 24 80 5 76 14 58 2 42 19 34 20 14 39 22Z', 1]
+];
+function monster(k, mood = 'ok') {
+  const [c, d, n] = LOOKS[k % 8], xs = n === 1 ? [50] : n === 2 ? [36, 64] : [30, 50, 70], r = n === 1 ? 15 : n === 2 ? 10 : 8;
+  const eyes = xs.map(x => mood === 'sad'
+    ? `<path d="M${x - r * .6} ${50 - r * .6}l${r * 1.2} ${r * 1.2}m0 ${-r * 1.2}l${-r * 1.2} ${r * 1.2}" stroke-width="5"/>`
+    : `<circle cx="${x}" cy="50" r="${r}" fill="#fff"/><circle cx="${x + 2}" cy="51" r="${r * .42}" fill="#17120b" stroke="none"/>`).join('');
+  const mouth = mood === 'sad' ? 'M38 80Q50 68 62 80' : mood === 'yay' ? 'M34 69H66Q64 86 50 86T34 69Z' : 'M38 73Q50 82 62 73';
+  return `<svg class="mon" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#17120b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="${d}" fill="${c}"/>${eyes}<path d="${mouth}" fill="${mood === 'yay' ? '#7a1030' : 'none'}"/></g></svg>`;
+}
+let wake; const stayAwake = async () => { try { wake = await navigator.wakeLock.request('screen'); } catch {} };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wake) stayAwake(); });
+
+/* ---------- SOUND (big screen only) ---------- */
+let ac, muted = false;
+function tone(f, d = .15, type = 'square', at = 0, v = .07) {
+  if (!ac || muted) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d);
+}
+const S = {
+  tick: () => tone(880, .05), blip: () => { tone(520, .08); tone(780, .1, 'square', .07); },
+  good: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .22, 'triangle', i * .09, .16)),
+  bad: () => [220, 185, 147].forEach((f, i) => tone(f, .28, 'sawtooth', i * .14, .06)),
+  evil: () => [330, 311, 294, 277].forEach((f, i) => tone(f, .16, 'square', i * .11)),
+  win: () => [523, 523, 523, 698, 880, 784, 880, 1047].forEach((f, i) => tone(f, .3, 'triangle', i * .15, .16))
+};
+
+/* ---------- HOST ---------- */
+const G = { players: [], code: '', len: 8, on: false, over: false };
+let P = null, seq = 0, clockId, peer, online = false, netNote = 'Connecting…';
+const tv = $('#tv');
+const view = (html, bg = '#ffc928', night = false) => { document.body.style.background = night ? '' : bg; document.body.classList.toggle('night', night); tv.innerHTML = html; };
+const crowd = (extra = () => '', cls = '', mood) => `<div class="crowd ${cls}">${G.players.map(p => `<div data-p="${p.id}">${monster(p.look, mood ? mood(p) : 'ok')}${esc(p.name)}<br>${extra(p)}</div>`).join('')}</div>`;
+
+function push(p, m) {
+  m = { ...m, name: p.name, look: p.look, score: p.score };
+  p.last = m; p.end = m.ms ? Date.now() + m.ms : 0;
+  if (p.conn?.open) p.conn.send(m);
+}
+const wait = (p, h, t = '', mood = 'ok', bg) => push(p, { s: 'wait', h, t, mood, bg });
+
+function clock(ms) {
+  clearInterval(clockId); const end = Date.now() + ms;
+  const f = () => { const el = $('.clock'); if (!el) return clearInterval(clockId); const s = Math.max(0, Math.ceil((end - Date.now()) / 1000)); if (el.textContent !== String(s)) { el.textContent = s; if (s <= 5 && s) S.tick(); el.classList.toggle('hot', s <= 5); } if (!s) clearInterval(clockId); };
+  f(); clockId = setInterval(f, 100);
+}
+/* Ask every player something; resolves with Map(id -> {v,t}) once all have answered or time is up. */
+function collect({ ms, make, ok, bot, done = 'Locked in' }) {
+  ms = T(ms);
+  return new Promise(res => {
+    const got = new Map(), t0 = performance.now(), end = Date.now() + ms;
+    let over = false;
+    const finish = () => { if (over) return; over = true; clearTimeout(tm); clearInterval(clockId); if (P === me) P = null; res(got); };
+    const me = {
+      n: ++seq,
+      give(p) { push(p, { ...make(p), n: me.n, ms: Math.max(0, end - Date.now()), of: ms }); if (p.bot) setTimeout(() => me.take(p, bot(p)), ms * (.12 + Math.random() * .5)); },
+      take(p, v) {
+        if (over || got.has(p.id)) return; const c = ok(v, p); if (c === undefined) return;
+        got.set(p.id, { v: c, t: Math.min(1, (performance.now() - t0) / ms) });
+        wait(p, done, 'Eyes on the big screen.'); S.blip(); document.querySelector(`[data-p="${p.id}"]`)?.classList.add('in'); me.check();
+      },
+      check() { if (G.players.every(p => got.has(p.id) || (!p.bot && !p.conn?.open)) && got.size) setTimeout(finish, T(450)); }
+    };
+    P = me; const tm = setTimeout(finish, ms + 700);
+    G.players.forEach(p => me.give(p)); clock(ms);
+  });
+}
+
+/* question supply: no repeats until a category runs dry, even across evenings */
+const used = new Set(store.get('knd-used', []));
+CATS.forEach(c => c.list = c.q.split('\n').map(l => l.trim()).filter(Boolean));
+function draw(c) {
+  let pool = c.list.filter(q => !used.has(q)); if (!pool.length) { c.list.forEach(q => used.delete(q)); pool = c.list; }
+  const line = pool[rnd(pool.length)]; used.add(line); store.set('knd-used', [...used]);
+  const [q, ...a] = line.split('|'), order = mix([0, 1, 2, 3]);
+  return { q, a: order.map(i => a[i]), r: order.indexOf(0), c };
+}
+
+function lobby() {
+  G.on = false; G.over = false;
+  const base = location.href.split('#')[0];
+  let qr = '';
+  if (online && window.qrcode) { const q = qrcode(0, 'M'); q.addData(base + '#' + G.code); q.make(); qr = `<div class="qr">${q.createSvgTag({ scalable: true, margin: 2 })}</div>`; }
+  const seats = [...G.players, ...Array(8 - G.players.length).fill(0)].map((p, i) => p ? `<div class="pop">${monster(p.look, 'yay')}${esc(p.name)}</div>` : `<div class="empty">${monster(i)}</div>`).join('');
+  view(`<h1>Know and Destroy</h1><div class="fill lobby"><div class="join">${online ? `${qr}<p>Scan to join, or enter this code</p><div class="code">${G.code}</div><p class="url">${esc(base.replace(/^https?:\/\//, ''))}</p>` : `<h2>Phones can't join yet</h2><p>${esc(netNote)}</p><p>You can still try it with computer players.</p>`}</div>
+  <div style="display:flex;flex-direction:column;gap:3vh;justify-content:center"><div class="seats">${seats}</div>
+  <div class="row"><button id="len">Questions: ${G.len}</button><button id="bot">Add computer player</button>${G.players.some(p => p.bot) ? '<button id="unbot">Remove one</button>' : ''}<button class="main" id="go" ${G.players.length ? '' : 'disabled'}>Start the quiz</button></div></div></div>`);
+  $('#len').onclick = () => { G.len = { 5: 8, 8: 12, 12: 5 }[G.len]; lobby(); };
+  $('#bot').onclick = () => { if (G.players.length < 8) { addPlayer({ id: 'bot' + (++seq), name: ['Beep', 'Bolt', 'Chip', 'Widget', 'Socket', 'Fuse', 'Gizmo', 'Rusty'].find(n => !G.players.some(p => p.name === n)), look: rnd(8), bot: true }); } };
+  if ($('#unbot')) $('#unbot').onclick = () => { G.players.splice(G.players.findLastIndex(p => p.bot), 1); lobby(); };
+  $('#go').onclick = play;
+  const vip = G.players.find(p => !p.bot);
+  G.players.forEach(p => p === vip ? push(p, { s: 'go', h: "You're in!", b: "Everyone's here, start" }) : wait(p, "You're in!", 'Waiting for the others.', 'yay'));
+}
+function addPlayer(d) {
+  let look = d.look; while (G.players.some(p => p.look === look)) look = (look + 1) % 8;
+  const p = { id: d.id, name: d.name, look, bot: !!d.bot, conn: d.conn, hex: [], alt: 0, score: G.on && G.players.length ? Math.min(...G.players.map(q => q.score)) : 0 };
+  G.players.push(p); S.blip();
+  if (G.over) wait(p, "You're in!", 'The next game starts soon.'); else if (!G.on) lobby(); else if (P) P.give(p); else wait(p, "You're in!", 'You join at the next question.');
+  return p;
+}
+function openRoom(tries = 0) {
+  G.code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[rnd(23)]).join('');
+  if (!window.Peer || !/^http/.test(location.protocol)) { netNote = 'Put this page on a website first. Then a code to scan shows up here.'; return; }
+  const late = setTimeout(() => { if (!online) { netNote = "This screen couldn't reach the connection service. Check the internet, and that the page is on its own website."; if (!G.on) lobby(); } }, 9000);
+  peer = new Peer('knd-' + G.code, window.PEER_OPTS || {});
+  peer.on('open', () => { clearTimeout(late); online = true; if (!G.on) lobby(); });
+  peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
+  peer.on('error', e => { if (e.type === 'unavailable-id' && !online && tries < 5) { clearTimeout(late); peer.destroy(); openRoom(tries + 1); } });
+  peer.on('connection', c => {
+    let me;
+    c.on('data', m => {
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'hi') {
+        const id = String(m.id).replace(/\W/g, '').slice(0, 24); if (!id) return;
+        me = G.players.find(p => p.id === id && !p.bot);
+        if (me) { const old = me.conn; me.conn = c; if (old && old !== c) old.close(); if (me.last) c.send({ ...me.last, ms: me.end ? Math.max(0, me.end - Date.now()) : 0 }); return; }
+        if (G.players.length >= 8) return c.send({ s: 'full' });
+        me = addPlayer({ id, name: String(m.name || '').trim().slice(0, 12) || 'Mystery', look: (Number(m.look) | 0) & 7, conn: c });
+      } else if (me && me.conn === c) {
+        if (m.t === 'go' && me === G.players.find(p => !p.bot)) { if (!G.on) play(); else if (G.over) again(); }
+        if (m.t === 'v' && P && m.n === P.n) P.take(me, m.v);
+      }
+    });
+    c.on('close', () => { if (me && me.conn === c) P?.check(); });
+  });
+}
+
+/* --- the show --- */
+async function play() {
+  if (G.on || !G.players.length) return; G.on = true;
+  G.players.forEach(p => { p.score = 0; p.hex = []; p.alt = 0; wait(p, 'Here we go!', 'Eyes on the big screen.', 'yay'); });
+  view(`<div class="fill" style="place-content:center;text-align:center;gap:4vh"><h1>Know it.<br>Then ruin it for the rest.</h1>${crowd(undefined, 'on', () => 'yay')}</div>`); S.win(); await sleep(3500);
+  const sortAt = Math.ceil(G.len / 3), pairAt = Math.ceil(G.len * 2 / 3);
+  for (let i = 1; i <= G.len; i++) {
+    const c = await vote(i);
+    if (i > 1 && G.players.length > 1) await tricks();
+    await question(draw(c)); await scores();
+    if (i === sortAt) { await sorting(); await scores(); }
+    if (i === pairAt) { await pairing(); await scores(); }
+  }
+  await race();
+}
+async function vote(i) {
+  const cs = mix(CATS).slice(0, 4);
+  view(`<div class="head"><h2>Question ${i}: pick a subject</h2><div class="clock"></div></div><div class="fill doors">${cs.map(c => `<div class="door" style="background:${c.c}"><div class="who"></div><b>${c.n}</b></div>`).join('')}</div>${crowd()}`);
+  const got = await collect({ ms: 10000, make: () => ({ s: 'pick', h: 'Vote for a subject', o: cs.map(c => [c.n, c.c]) }), ok: v => cs[v] && +v, bot: () => rnd(4), done: 'Vote is in' });
+  const n = [0, 0, 0, 0], doors = document.querySelectorAll('.door');
+  got.forEach(({ v }, id) => { n[v]++; const p = G.players.find(p => p.id === id); if (p) doors[v].querySelector('.who').insertAdjacentHTML('beforeend', monster(p.look)); });
+  await sleep(900);
+  const top = Math.max(...n), w = mix([0, 1, 2, 3].filter(k => n[k] === top))[0];
+  doors.forEach((d, k) => d.classList.toggle('lose', k !== w)); S.good(); await sleep(1700);
+  return cs[w];
+}
+async function tricks() {
+  G.players.forEach(p => { p.hex = []; p.deal = mix(Object.keys(TRICKS)).slice(0, 2); });
+  view(`<div class="head"><h2>Dirty tricks</h2><div class="clock"></div></div><div class="fill" style="place-content:center;text-align:center"><h1>Whose day<br>will you ruin?</h1></div>${crowd()}`, '#ff3d7f');
+  const got = await collect({
+    ms: 16000, done: 'Consider it done',
+    make: p => ({ s: 'trick', deal: (p.deal ||= mix(Object.keys(TRICKS)).slice(0, 2)), who: G.players.filter(q => q !== p).map(q => [q.id, q.name, q.look]) }),
+    ok: (v, p) => v === 0 ? 0 : Array.isArray(v) && p.deal.includes(v[0]) && G.players.some(q => q.id === v[1] && q !== p) ? v : undefined,
+    bot: p => [p.deal[rnd(2)], mix(G.players.filter(q => q !== p))[0].id]
+  });
+  const hits = [];
+  got.forEach(({ v }, id) => { if (!v) return; const a = G.players.find(p => p.id === id), b = G.players.find(p => p.id === v[1]); if (a && b) { b.hex.push(v[0]); hits.push([a, v[0], b]); } });
+  view(`<h2>${hits.length ? 'Look who got hit' : 'Nobody did anything. Suspicious.'}</h2><div class="fill hits">${hits.map(([a, t, b]) => `<div class="pop">${monster(a.look, 'yay')}<span>${esc(a.name)} sends ${TRICKS[t][0].toLowerCase()} to ${esc(b.name)}</span>${monster(b.look, 'sad')}</div>`).join('')}</div>`, '#ff3d7f');
+  if (hits.length) S.evil(); await sleep(hits.length ? 2200 + hits.length * 500 : 1800);
+}
+const optHtml = q => `<div class="opts">${q.a.map((a, i) => `<div class="${i === q.r ? 'r' : ''}">${esc(a)}</div>`).join('')}</div>`;
+const answers = (q, ms, right) => collect({ ms, make: p => ({ s: 'ask', q: q.q, a: q.a, bg: q.c.c, hex: [...new Set(p.hex)] }), ok: v => Number.isInteger(v) && v >= 0 && v < 4 ? v : undefined, bot: () => Math.random() < .6 ? right : rnd(4) });
+const reveal = () => { const o = $('.opts'); o.classList.add('done'); o.querySelector('.r').classList.add('ok'); o.querySelector('.r').classList.remove('r'); };
+async function question(q) {
+  view(`<div class="head"><h2>${q.c.n}</h2><div class="clock">?</div></div><div class="fill ask"><div class="q pop">${esc(q.q)}</div><div style="min-height:22vh"></div></div>${crowd()}`, q.c.c);
+  G.players.forEach(p => wait(p, 'Get ready', p.hex.length ? 'Someone has a surprise for you.' : 'The answers are coming.', p.hex.length ? 'sad' : 'ok', q.c.c));
+  await sleep(1600 + q.q.length * 28);
+  $('.ask').lastElementChild.outerHTML = optHtml(q);
+  const got = await answers(q, 18000, q.r);
+  reveal(); let any = false;
+  G.players.forEach(p => {
+    const g = got.get(p.id), ok = g?.v === q.r, pts = ok ? 500 + Math.round((1 - g.t) * 50) * 10 : 0;
+    p.score += pts; p.gain = pts; any ||= ok; p.hex = [];
+    wait(p, ok ? `Right! +${pts}` : g ? 'Wrong' : 'Too slow', ok ? '' : `It was: ${q.a[q.r]}`, ok ? 'yay' : 'sad', ok ? '#22c55e' : '#ff4b3a');
+  });
+  $('.crowd').outerHTML = crowd(p => p.gain ? `<span class="tag">+${p.gain}</span>` : '', 'on', p => p.gain ? 'yay' : 'sad');
+  any ? S.good() : S.bad(); await sleep(3600);
+}
+async function scores(title = 'The standings') {
+  const s = [...G.players].sort((a, b) => b.score - a.score), max = Math.max(1, s[0].score);
+  view(`<h2>${title}</h2><div class="fill table">${s.map((p, i) => `<div>${monster(p.look, i ? 'ok' : 'yay')}<div class="bar" style="--c:${LOOKS[p.look][0]};width:20%"><span>${esc(p.name)}</span><span>${p.score}</span></div></div>`).join('')}</div>`);
+  await sleep(120); document.querySelectorAll('.bar').forEach((b, i) => b.style.width = 20 + 80 * s[i].score / max + '%'); await sleep(3000);
+}
+async function mini(title, rule, bg, opts) {
+  view(`<div class="fill" style="place-content:center;text-align:center;gap:3vh"><h1 class="pop">${title}</h1><p style="font-size:1.3em;font-weight:700">${rule}</p></div>${crowd(undefined, 'on')}`, bg);
+  G.players.forEach(p => wait(p, 'Speed round', rule, 'ok', bg)); S.evil(); await sleep(4200);
+  view(`<div class="head"><h2>${title}</h2><div class="clock"></div></div><div class="fill" style="place-content:center;text-align:center"><h1>Phones! Now!</h1></div>${crowd()}`, bg);
+  const got = await collect(opts);
+  G.players.forEach(p => { const g = got.get(p.id); p.gain = g ? opts.pts(g) : 0; p.score += p.gain; wait(p, `+${p.gain}`, p.gain ? 'Nice work.' : 'Ouch.', p.gain ? 'yay' : 'sad', bg); });
+  view(`<h2>${title}</h2><div class="fill" style="place-content:center;font-weight:700;text-align:center;font-size:1.25em">${opts.key}</div>${crowd(p => `<span class="tag">+${p.gain}</span>`, 'on', p => p.gain ? 'yay' : 'sad')}`, bg);
+  S.good(); await sleep(5000);
+}
+const count = (v, max) => Math.min(max, Math.max(0, Number(v) | 0));
+function sorting() {
+  const s = SORTS[rnd(SORTS.length)], items = mix([...s.L.map(x => [x, 0]), ...s.R.map(x => [x, 1])]);
+  return mini(s.t, 'Sort all eight on your phone. Mistakes cost points.', '#38c6f4', {
+    ms: 22000, key: `<p><b>${s.l}:</b> ${s.L.join(', ')}</p><br><p><b>${s.r}:</b> ${s.R.join(', ')}</p>`,
+    make: () => ({ s: 'sort', h: s.t, l: s.l, r: s.r, items: items.map(i => i[0]) }),
+    ok: v => Array.isArray(v) ? { ok: items.filter((x, i) => v[i] === x[1]).length, no: items.filter((x, i) => v[i] !== undefined && v[i] !== x[1]).length } : undefined,
+    bot: () => items.map(x => Math.random() < .75 ? x[1] : 1 - x[1]),
+    pts: g => Math.max(0, g.v.ok * 100 - g.v.no * 50 + (g.v.ok === 8 ? Math.round((1 - g.t) * 40) * 10 : 0))
+  });
+}
+function pairing() {
+  const s = PAIRS[rnd(PAIRS.length)];
+  return mini(s.t, 'Tap one on the left, then its partner on the right.', '#2fd3b0', {
+    ms: 26000, key: s.p.map(p => `<p>${p.join(' and ')}</p>`).join(''),
+    make: () => ({ s: 'pairs', h: s.t, p: s.p, L: mix([0, 1, 2, 3, 4]), R: mix([0, 1, 2, 3, 4]) }),
+    ok: v => Array.isArray(v) ? { ok: count(v[0], 5), no: count(v[1], 50) } : undefined,
+    bot: () => [3 + rnd(3), rnd(3)],
+    pts: g => Math.max(0, g.v.ok * 150 - g.v.no * 50 + (g.v.ok === 5 ? Math.round((1 - g.t) * 40) * 10 : 0))
+  });
+}
+const ship = p => `<svg viewBox="0 0 60 110" aria-hidden="true"><path d="M20 84Q30 124 40 84Z" fill="#ffc928"/><path d="M14 58L2 88 18 82ZM46 58L58 88 42 82Z" fill="#fff" stroke="#17120b" stroke-width="3"/><path d="M30 2Q52 28 46 86H14Q8 28 30 2Z" fill="${LOOKS[p.look][0]}" stroke="#17120b" stroke-width="3"/><circle cx="30" cy="48" r="15" fill="#fffdf6" stroke="#17120b" stroke-width="3"/><svg x="18" y="36" width="24" height="24">${monster(p.look, 'yay')}</svg></svg>${esc(p.name)}`;
+async function race() {
+  const max = Math.max(1, ...G.players.map(p => p.score));
+  G.players.forEach(p => { p.alt = Math.round(35 * p.score / max); p.hex = []; wait(p, 'Final race', 'First rocket to the Moon wins it all.', 'yay', '#ff5a36'); });
+  const sky = () => `<div class="sky"><div class="moon"></div>${G.players.map(p => `<div class="lane"><div class="ship" data-s="${p.id}" style="bottom:${p.alt * .72}%">${ship(p)}</div></div>`).join('')}</div>`;
+  view(`<div class="fill race"><div style="align-self:center"><h1>Race to<br>the Moon</h1><br><p style="font-size:1.3em">Your points gave you a head start. Every right answer burns fuel, and the quickest burn the most. First to the Moon wins.</p></div>${sky()}</div>`, '', true);
+  S.win(); await sleep(6500);
+  for (let i = 0; i < 14 && !G.players.some(p => p.alt >= 100); i++) {
+    const q = draw(CATS[rnd(CATS.length)]);
+    view(`<div class="fill race"><div class="fill ask"><div class="q pop" style="font-size:clamp(26px,3.2vw,62px)">${esc(q.q)}</div>${optHtml(q)}<div class="row" style="justify-content:space-between">${crowd()}<div class="clock"></div></div></div>${sky()}</div>`, '', true);
+    await sleep(700);
+    const got = await answers(q, 12000, q.r); reveal();
+    const fast = [...got].filter(([, g]) => g.v === q.r).sort((a, b) => a[1].t - b[1].t).map(([id]) => id);
+    G.players.forEach(p => {
+      const k = fast.indexOf(p.id); if (k >= 0) p.alt += k === 0 ? 17 : k === 1 ? 14 : 12;
+      wait(p, k >= 0 ? (k === 0 ? 'Full thrust!' : 'Boost!') : 'No fuel', k >= 0 ? `${Math.min(100, p.alt)}% of the way` : `It was: ${q.a[q.r]}`, k >= 0 ? 'yay' : 'sad', k >= 0 ? '#22c55e' : '#ff4b3a');
+      const el = document.querySelector(`[data-s="${p.id}"]`); if (el) el.style.bottom = Math.min(100, p.alt) * .72 + '%';
+    });
+    fast.length ? S.good() : S.bad(); await sleep(3400);
+  }
+  finish();
+}
+function finish() {
+  const s = [...G.players].sort((a, b) => b.alt - a.alt || b.score - a.score), w = s[0]; G.over = true;
+  view(`<div class="fill win"><div class="pop">${monster(w.look, 'yay')}</div><div><h1>${esc(w.name)} wins!</h1><br><div class="table">${s.map((p, i) => `<div>${monster(p.look, i ? 'sad' : 'yay')}<div class="bar" style="--c:${LOOKS[p.look][0]};width:${100 - i * 6}%"><span>${i + 1}. ${esc(p.name)}</span><span>${p.score} points</span></div></div>`).join('')}</div><br><div class="row" style="justify-content:flex-start"><button class="main" id="re">Play again</button></div></div></div>`, LOOKS[w.look][0]);
+  $('#re').onclick = again; S.win(); clearInterval(clockId);
+  const vip = G.players.find(p => !p.bot);
+  G.players.forEach(p => { const h = p === w ? 'You win!' : `Number ${s.indexOf(p) + 1}`; p === vip ? push(p, { s: 'go', h, b: 'Play again' }) : wait(p, h, p === w ? 'Gloat responsibly.' : 'Demand a rematch.', p === w ? 'yay' : 'sad', p === w ? '#22c55e' : undefined); });
+}
+const again = () => { G.players = G.players.filter(p => p.bot || p.conn?.open); lobby(); };
+
+/* ---------- PHONE ---------- */
+const ph = $('#ph'); let conn, cur = {}, jobs = [], lost = 0, was = false, mine, room = '';
+const later = (f, ms, rep) => { const id = rep ? setInterval(f, ms) : setTimeout(f, ms); jobs.push(() => rep ? clearInterval(id) : clearTimeout(id)); };
+const sendV = v => { const n = cur.n; if (cur.sent) return; cur.sent = true; if (conn?.open) conn.send({ t: 'v', n, v }); navigator.vibrate?.(30); };
+function phone(html, bg = '#ffc928') { jobs.forEach(f => f()); jobs = []; document.body.style.background = bg; ph.innerHTML = html; }
+function timer(m, atEnd) {
+  const end = Date.now() + m.ms, i = ph.querySelector('.bar i');
+  later(() => { const l = end - Date.now(); i.style.width = Math.max(0, 100 * l / m.of) + '%'; if (l <= 0 && atEnd) atEnd(); }, 120, true);
+}
+const BAR = '<div class="bar"><i></i></div>';
+function joinForm(err = '') {
+  let look = store.get('knd-look', rnd(8));
+  phone(`<h2>Join the quiz</h2>${err ? `<p class="err">${esc(err)}</p>` : ''}<label>Code on the big screen<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" value="${esc(room)}"></label><label>Your name<input id="nm" maxlength="12" autocomplete="off" value="${esc(store.get('knd-name', ''))}"></label><b>Pick your monster</b><div class="looks">${LOOKS.map((_, i) => `<button aria-label="Monster ${i + 1}" aria-pressed="${i === look}">${monster(i)}</button>`).join('')}</div><button class="main" id="in">Join</button>`);
+  const bs = ph.querySelectorAll('.looks button'); bs.forEach((b, i) => b.onclick = () => { look = i; bs.forEach((x, j) => x.setAttribute('aria-pressed', i === j)); });
+  $('#in').onclick = () => {
+    room = $('#code').value.trim().toUpperCase(); const name = $('#nm').value.trim();
+    if (!/^[A-Z]{4}$/.test(room)) return joinForm('The code is four letters.'); store.set('knd-name', name); store.set('knd-look', look);
+    let id = store.get('knd-id', ''); if (!id) { id = Math.random().toString(36).slice(2, 14) + 'x'; store.set('knd-id', id); }
+    mine = { t: 'hi', id, name, look }; was = false; lost = 0; stayAwake(); connect();
+  };
+}
+function connect() {
+  if (!window.Peer) return joinForm('This phone could not load the game. Check the internet and reload.');
+  if (!was) phone(`<div class="mid">${monster(mine.look)}<h2>Connecting…</h2></div>`);
+  peer?.destroy(); const me = peer = new Peer(undefined, window.PEER_OPTS || {});
+  let dead = false; const fail = why => { if (dead || me !== peer) return; dead = true; if (!was || ++lost > 15) return joinForm(why); if (lost === 2) phone(`<div class="mid">${monster(mine.look, 'sad')}<h2>Reconnecting…</h2></div>`); setTimeout(connect, 1500); };
+  const slow = setTimeout(() => fail("Couldn't connect. Try putting this phone on the same Wi-Fi as the big screen."), 12000);
+  me.on('open', () => {
+    const c = me.connect('knd-' + room, { reliable: true });
+    c.on('open', () => { clearTimeout(slow); conn = c; was = true; lost = 0; c.send(mine); });
+    c.on('data', m => { if (m && c === conn) show(m); });
+    c.on('close', () => { clearTimeout(slow); fail('The game has closed.'); });
+  });
+  me.on('error', e => { clearTimeout(slow); fail(e.type === 'peer-unavailable' ? 'No game with that code. Check the big screen.' : 'Connection trouble. Try again.'); });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && was && !conn?.open) connect(); });
+function show(m) {
+  cur = m;
+  if (m.s === 'full') { was = false; return joinForm('This game is full. Eight players is the limit.'); }
+  if (m.s === 'wait' || m.s === 'go') {
+    phone(`<div class="mid">${monster(m.look, m.mood || 'yay')}<h2>${esc(m.h)}</h2><p>${esc(m.t || '')}</p><b>${esc(m.name)}, ${m.score} points</b>${m.s === 'go' ? `<button class="main" id="g">${esc(m.b)}</button>` : ''}</div>`, m.bg);
+    if (m.s === 'go') $('#g').onclick = () => conn?.open && conn.send({ t: 'go' });
+  }
+  if (m.s === 'pick') {
+    phone(`${BAR}<h2>${esc(m.h)}</h2><div class="big">${m.o.map(o => `<button style="background:${esc(o[1])}">${esc(o[0])}</button>`).join('')}</div>`); timer(m);
+    ph.querySelectorAll('.big button').forEach((b, i) => b.onclick = () => sendV(i));
+  }
+  if (m.s === 'trick') {
+    phone(`${BAR}<h2>Pick a dirty trick</h2><div class="big">${m.deal.map(k => `<button>${TRICKS[k][0]}<br><small style="font-weight:500;font-size:16px">${TRICKS[k][1]}</small></button>`).join('')}<button>Play nice</button></div>`, '#ff3d7f'); timer(m);
+    ph.querySelectorAll('.big button').forEach((b, i) => b.onclick = () => {
+      if (i === 2) return sendV(0);
+      ph.querySelector('h2').textContent = 'Who gets it?'; const box = ph.querySelector('.big'); box.className = 'big victims' + (m.who.length > 4 ? ' two' : '');
+      box.innerHTML = m.who.map(w => `<button>${monster(w[2])}<span>${esc(w[1])}</span></button>`).join('');
+      box.querySelectorAll('button').forEach((b, j) => b.onclick = () => sendV([m.deal[i], m.who[j][0]]));
+    });
+  }
+  if (m.s === 'ask') askPhone(m);
+  if (m.s === 'sort') {
+    const v = []; phone(`${BAR}<p><b>${esc(m.h)}</b></p><div class="mid"><h2></h2></div><div class="big two" style="flex:0 0 34vh"><button style="background:#ff8a3d">${esc(m.l)}</button><button style="background:#c9ea3a">${esc(m.r)}</button></div>`, '#38c6f4');
+    const h = ph.querySelector('h2'); h.textContent = m.items[0]; timer(m, () => sendV(v));
+    ph.querySelectorAll('.big button').forEach((b, i) => b.onclick = () => { if (v.length > 7) return; v.push(i); if (v.length === 8) sendV(v); else h.textContent = m.items[v.length]; });
+  }
+  if (m.s === 'pairs') {
+    let sel = null, ok = 0, no = 0; phone(`${BAR}<p><b>${esc(m.h)}</b></p><div class="big two pairs">${m.L.map((l, i) => `<button data-l="${l}">${esc(m.p[l][0])}</button><button data-r="${m.R[i]}">${esc(m.p[m.R[i]][1])}</button>`).join('')}</div>`, '#2fd3b0');
+    timer(m, () => sendV([ok, no]));
+    ph.querySelectorAll('.pairs button').forEach(b => b.onclick = () => {
+      if (b.dataset.l) { sel?.classList.remove('sel'); sel = b; b.classList.add('sel'); return; }
+      if (!sel) return;
+      if (b.dataset.r === sel.dataset.l) { b.classList.add('off'); sel.classList.remove('sel'); sel.classList.add('off'); sel = null; if (++ok === 5) sendV([ok, no]); }
+      else { no++; b.classList.add('no'); navigator.vibrate?.(80); setTimeout(() => b.classList.remove('no'), 300); }
+    });
+  }
+}
+function askPhone(m) {
+  const hex = m.hex || [], has = k => hex.includes(k);
+  phone(`${BAR}<p><b>${esc(m.q)}</b></p>${hex.length ? `<p class="err">You got hit: ${hex.map(k => TRICKS[k][0].toLowerCase()).join(', ')}</p>` : ''}<div class="arena"><div class="big ${has('flip') ? 'flip' : ''} ${has('jit') ? 'jit' : ''}">${m.a.map(a => `<button>${esc(a)}</button>`).join('')}</div></div>`, m.bg);
+  timer(m);
+  const box = ph.querySelector('.big'), arena = ph.querySelector('.arena'), bs = [...box.children];
+  bs.forEach((b, i) => b.onclick = () => sendV(i));
+  if (has('swap')) later(() => mix(bs).forEach(b => box.append(b)), 1300, true);
+  if (has('salad')) {
+    const jumble = () => bs.forEach((b, i) => b.textContent = m.a[i].split(' ').map(w => mix(w).join('')).join(' '));
+    jumble(); const id = setInterval(jumble, 900); jobs.push(() => clearInterval(id)); later(() => { clearInterval(id); bs.forEach((b, i) => b.textContent = m.a[i]); }, 7000);
+  }
+  if (has('jit')) { const go = () => bs.forEach(b => b.style.transform = `translate(${rnd(50) - 25}%,${rnd(40) - 20}%) scale(.42) rotate(${rnd(40) - 20}deg)`); go(); later(go, 650, true); }
+  if (has('fog')) {
+    const cv = document.createElement('canvas'); arena.append(cv); const r = cv.getBoundingClientRect(); cv.width = r.width; cv.height = r.height;
+    const x = cv.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#7da33a'; x.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < 90; i++) { x.fillStyle = ['#93bb48', '#6b8f2f', '#e8743b'][i % 9 ? i % 2 : 2]; x.beginPath(); x.arc(rnd(cv.width), rnd(cv.height), 5 + rnd(9), 0, 7); x.fill(); }
+    x.globalCompositeOperation = 'destination-out'; x.lineCap = 'round'; x.lineWidth = 46; let a = null, far = 0, clear = false;
+    const at = e => { const q = cv.getBoundingClientRect(); return [e.clientX - q.left, e.clientY - q.top]; };
+    cv.onpointerdown = e => { a = at(e); far = 0; clear = x.getImageData(a[0] | 0, a[1] | 0, 1, 1).data[3] < 100; cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = e => { if (!a) return; const b = at(e); far += Math.hypot(b[0] - a[0], b[1] - a[1]); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); a = b; };
+    cv.onpointerup = e => { a = null; if (far > 12 || !clear) return; cv.style.pointerEvents = 'none'; document.elementFromPoint(e.clientX, e.clientY)?.closest('.big button')?.click(); cv.style.pointerEvents = ''; };
+    cv.onpointercancel = () => a = null;
+  }
+  if (has('lock')) {
+    let n = 10; const b = document.createElement('button'); b.className = 'lock'; const t = () => b.textContent = `Locked. Tap ${n} more`; t(); arena.append(b);
+    b.onclick = () => { navigator.vibrate?.(15); --n ? t() : b.remove(); };
+  }
+}
+
+/* ---------- BOOT ---------- */
+{
+  $('#crew').innerHTML = [0, 1, 2, 5, 7].map((k, i) => `<div>${monster(k, i % 2 ? 'yay' : 'ok')}</div>`).join('');
+  const toPhone = () => { $('#start').hidden = true; ph.hidden = false; joinForm(); };
+  const h = location.hash.slice(1).toUpperCase();
+  if (/^[A-Z]{4}$/.test(h)) { room = h; toPhone(); } else $('#start').hidden = false;
+  $('#joinBtn').onclick = toPhone;
+  $('#hostBtn').onclick = () => {
+    $('#start').hidden = true; tv.hidden = false; $('#tools').hidden = false;
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+    stayAwake(); openRoom(); lobby();
+  };
+  $('#mute').onclick = e => { muted = !muted; e.target.textContent = muted ? 'Sound off' : 'Sound on'; };
+  $('#full').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()?.catch(() => {}); };
+  addEventListener('beforeunload', e => { if (G.on && !G.over) e.preventDefault(); });
+}
+</script>
+</body>
+</html>
